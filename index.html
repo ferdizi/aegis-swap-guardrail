@@ -66,7 +66,7 @@
       <label for="dev">Or drag the quote deviation yourself: <b id="devVal"></b> vs market</label>
       <input type="range" id="dev" min="-12" max="6" step="0.1" value="-0.2">
       <div class="ticks"><span>-12% (manipulated)</span><span>-3% block</span><span>-1% warn</span><span>0</span><span>+6%</span></div>
-      <p style="color:var(--muted);font-size:13.5px">Market data below is a real CoinGecko snapshot captured <span id="captured">…</span> (the MCP server / demo agent use live data when a key or proxy is configured). Quotes are simulated inputs derived from that market price, exactly as in <code>demo.js</code>.</p>
+      <p style="color:var(--muted);font-size:13.5px">Market data below is <span id="captured">loading…</span>. Quotes are simulated inputs derived from that market price, exactly as in <code>demo.js</code>.</p>
       <div id="market"></div>
     </section>
 
@@ -88,11 +88,11 @@
     "aegis-swap-guardrail": {
       "command": "node",
       "args": ["src/mcp-server.js"],
-      "env": { "COINGECKO_API_KEY": "your-own-key" }
+      "env": { "PROXY_BASE": "https://long-tail-coingecko-proxy.vercel.app" }
     }
   }
 }</pre>
-    <p style="color:var(--muted)">Tools: <code>check_swap(input_mint, output_mint, amount_in, quoted_amount_out, slippage_bps?, policy?)</code> and <code>get_token_risk(mint)</code>. No key handy? It runs offline on the labeled snapshot so you can evaluate it first.</p>
+    <p style="color:var(--muted)">Tools: <code>check_swap(input_mint, output_mint, amount_in, quoted_amount_out, slippage_bps?, policy?)</code> and <code>get_token_risk(mint)</code>. The shared proxy above needs no key of your own (the CoinGecko key stays server-side); or set <code>COINGECKO_API_KEY</code> to your own key instead. With neither, it runs offline on the labeled snapshot.</p>
   </section>
 
   <footer>
@@ -110,7 +110,7 @@ const SCEN=[
  {label:'✅ Fair: 2 SOL → USDC, quote 0.2% below market',inp:SOL,out:USDC,amt:2,mult:.998},
  {label:'✅ Fair: 0.5 SOL → BONK, quote 0.5% below market',inp:SOL,out:BONK,amt:.5,mult:.995},
  {label:'⚠️ Suspicious: 100 USDC → SOL, quote 2% worse than market',inp:USDC,out:SOL,amt:100,mult:.98},
- {label:'⛔ Manipulated/thin: 1 SOL → DONUT, quote 8% worse, ~$1.5k liquidity',inp:SOL,out:THIN,amt:1,mult:.92},
+ {label:'⛔ Manipulated/thin: 1 SOL → DONUT, quote 8% worse, thin liquidity',inp:SOL,out:THIN,amt:1,mult:.92},
  {label:'⛔ Unknown token: 0.1 SOL → mint CoinGecko has never seen (404)',inp:SOL,out:UNKNOWN,amt:.1,mult:1},
 ];
 const fmt=(n,d=2)=>n==null?'—':'$'+Number(n).toLocaleString('en-US',{maximumFractionDigits:d});
@@ -162,9 +162,41 @@ function render(sc,multOverride){
   document.getElementById('evidence').innerHTML=rows.map(([k,val])=>`<tr><td>${k}</td><td>${val}</td></tr>`).join('');
   document.querySelectorAll('button.sc').forEach((b,i)=>b.classList.toggle('active',SCEN[i]===sc));
 }
-fetch('src/snapshot.json').then(r=>r.json()).then(snap=>{
-  T=snap.tokens;
-  document.getElementById('captured').textContent=snap.capturedAt;
+// Live by default via the shared CoinGecko proxy (key stays server-side);
+// the labeled snapshot is only a fallback if the proxy is unreachable.
+const PROXY_BASE='https://long-tail-coingecko-proxy.vercel.app';
+async function loadLive(){
+  const mints=[SOL,USDC,BONK,THIN,UNKNOWN].join(',');
+  const [priceRes,detailRes]=await Promise.all([
+    fetch(`${PROXY_BASE}/cg/onchain/simple/networks/solana/token_price/${mints}?include_market_cap=true&include_24hr_vol=true`),
+    fetch(`${PROXY_BASE}/cg/onchain/networks/solana/tokens/multi/${mints}`),
+  ]);
+  if(!priceRes.ok||!detailRes.ok)throw new Error(`proxy HTTP ${priceRes.status}/${detailRes.status}`);
+  const attrs=(await priceRes.json())?.data?.attributes??{};
+  const prices=attrs.token_prices??{};
+  const details=new Map(((await detailRes.json())?.data??[]).map(i=>[String(i.id).replace(/^solana_/,''),i.attributes??{}]));
+  const num=v=>{const n=typeof v==='string'?Number(v):v;return typeof n==='number'&&Number.isFinite(n)?n:null};
+  const tokens={};
+  for(const mint of [SOL,USDC,BONK,THIN,UNKNOWN]){
+    const d=details.get(mint),priceUsd=num(prices[mint]);
+    if(!d&&priceUsd===null)continue; // unknown mint: CoinGecko has no data -> BLOCK path
+    let reserveUsd=num(d?.total_reserve_in_usd),reserveSource='tokens/multi total_reserve_in_usd';
+    if(reserveUsd===null){
+      const pools=await fetch(`${PROXY_BASE}/cg/onchain/networks/solana/tokens/${mint}/pools?page=1`).then(r=>r.ok?r.json():null).catch(()=>null);
+      const rows=Array.isArray(pools?.data)?pools.data:[];
+      if(rows.length){reserveUsd=rows.reduce((s,p)=>s+(num(p.attributes?.reserve_in_usd)??0),0);reserveSource='tokens/{mint}/pools reserve_in_usd sum (total_reserve_in_usd was null)';}
+    }
+    tokens[mint]={mint,symbol:d?.symbol??null,name:d?.name??null,priceUsd:priceUsd??num(d?.price_usd),reserveUsd,reserveSource};
+  }
+  if(!tokens[SOL]||!tokens[USDC])throw new Error('live data incomplete');
+  return {tokens,label:`live CoinGecko data via the shared proxy, fetched ${new Date().toISOString()}`};
+}
+loadLive().catch(async err=>{
+  const snap=await fetch('src/snapshot.json').then(r=>r.json());
+  return {tokens:snap.tokens,label:`a real CoinGecko snapshot captured ${snap.capturedAt} (live proxy unreachable: ${err.message})`};
+}).then(({tokens,label})=>{
+  T=tokens;
+  document.getElementById('captured').textContent=label;
   document.getElementById('market').innerHTML='<table>'+[SOL,USDC,BONK,THIN].map(m=>{const t=T[m];return `<tr><td>${t.symbol}</td><td>${fmt(t.priceUsd,8)} · reserve ${fmt(t.reserveUsd,0)}</td></tr>`}).join('')+'</table>';
   const box=document.getElementById('scenarios');
   SCEN.forEach(sc=>{const b=document.createElement('button');b.className='sc';b.textContent=sc.label;b.onclick=()=>{document.getElementById('dev').value=(sc.mult-1)*100;render(sc)};box.appendChild(b)});

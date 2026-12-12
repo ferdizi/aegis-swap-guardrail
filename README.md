@@ -40,7 +40,7 @@ For **live** CoinGecko data, set one of (see `.env.example`):
 
 ```bash
 COINGECKO_API_KEY=your-own-key node demo.js     # direct to pro-api
-PROXY_BASE=https://your-proxy.example node demo.js  # via a key-holding proxy
+PROXY_BASE=https://long-tail-coingecko-proxy.vercel.app node demo.js  # via a key-holding proxy
 ```
 
 With neither set, everything runs offline on `src/snapshot.json` — real
