@@ -1,0 +1,22 @@
+{
+  "bin": {
+    "aegis-guardrail-mcp": "src/mcp-server.js"
+  },
+  "dependencies": {},
+  "description": "Swap guardrail for AI agents on Solana: MCP server + demo agent that checks swap quotes against CoinGecko market data and returns ALLOW / WARN / BLOCK with evidence.",
+  "engines": {
+    "node": ">=20"
+  },
+  "license": "MIT",
+  "main": "src/mcp-server.js",
+  "name": "aegis-swap-guardrail",
+  "scripts": {
+    "demo": "node demo.js",
+    "demo:snapshot": "GUARDRAIL_SNAPSHOT=1 node demo.js",
+    "mcp": "node src/mcp-server.js",
+    "serve": "node serve.js",
+    "test": "node --test \"test/*.test.js\""
+  },
+  "type": "module",
+  "version": "1.0.0"
+}

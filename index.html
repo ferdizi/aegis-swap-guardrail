@@ -1,0 +1,177 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Aegis — Swap Guardrail for AI Agents on Solana</title>
+<meta name="description" content="Before an AI agent swaps on Solana, Aegis checks the quote against CoinGecko market data and returns ALLOW / WARN / BLOCK with evidence. MCP server + demo agent.">
+<style>
+  :root{--bg:#0a0f1a;--panel:#111a2c;--panel2:#0d1526;--line:#223354;--text:#e8eefc;--muted:#93a5c9;--allow:#2ee6a8;--warn:#ffb84d;--block:#ff5d73;--accent:#6ea8ff}
+  *{box-sizing:border-box} body{margin:0;background:radial-gradient(1000px 500px at 80% -10%,#16294f 0,var(--bg) 60%);color:var(--text);font:16px/1.55 system-ui,-apple-system,Segoe UI,Roboto,sans-serif}
+  .wrap{max-width:1060px;margin:0 auto;padding:28px 20px 60px}
+  header{display:flex;gap:16px;align-items:center;flex-wrap:wrap}
+  .shield{width:54px;height:54px;flex:0 0 auto}
+  h1{font-size:34px;margin:0;letter-spacing:-.5px} h1 span{color:var(--accent)}
+  .tag{color:var(--muted);max-width:760px;margin:6px 0 0}
+  .pill{display:inline-block;border:1px solid var(--line);border-radius:999px;padding:2px 10px;font-size:12.5px;color:var(--muted);margin-right:6px}
+  .flow{display:flex;gap:10px;align-items:stretch;margin:26px 0;flex-wrap:wrap}
+  .step{flex:1 1 180px;background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:14px}
+  .step b{display:block;font-size:14px} .step small{color:var(--muted)}
+  .arrow{align-self:center;color:var(--accent);font-size:22px}
+  .grid{display:grid;grid-template-columns:1fr 1fr;gap:18px}@media(max-width:820px){.grid{grid-template-columns:1fr}}
+  .card{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:20px}
+  .card h2{margin:0 0 12px;font-size:18px}
+  .scenarios{display:flex;flex-direction:column;gap:8px}
+  button.sc{text-align:left;background:var(--panel2);color:var(--text);border:1px solid var(--line);border-radius:10px;padding:11px 13px;cursor:pointer;font:inherit;font-size:14.5px}
+  button.sc:hover{border-color:var(--accent)} button.sc.active{border-color:var(--accent);box-shadow:0 0 0 1px var(--accent) inset}
+  label{font-size:13.5px;color:var(--muted);display:block;margin:16px 0 4px}
+  input[type=range]{width:100%;accent-color:var(--accent)}
+  .verdict{font-size:44px;font-weight:800;letter-spacing:1px;margin:2px 0}
+  .ALLOW{color:var(--allow)} .WARN{color:var(--warn)} .BLOCK{color:var(--block)}
+  .action{color:var(--muted);margin:0 0 12px}
+  ul.reasons{margin:0;padding-left:18px} ul.reasons li{margin:6px 0;font-size:14.5px}
+  table{width:100%;border-collapse:collapse;font-size:14px;margin-top:14px}
+  td{padding:6px 4px;border-top:1px solid var(--line)} td:first-child{color:var(--muted);width:46%}
+  .bar{height:10px;background:#1a2745;border-radius:6px;position:relative;margin:8px 0 2px}
+  .bar i{position:absolute;top:0;bottom:0;border-radius:6px}
+  .ticks{display:flex;justify-content:space-between;font-size:11.5px;color:var(--muted)}
+  code{background:#0a1222;border:1px solid var(--line);border-radius:6px;padding:1px 6px;font-size:13px}
+  pre{background:#0a1222;border:1px solid var(--line);border-radius:12px;padding:14px;overflow:auto;font-size:13px}
+  footer{color:var(--muted);font-size:13.5px;margin-top:30px;border-top:1px solid var(--line);padding-top:16px}
+  a{color:var(--accent)}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <svg class="shield" viewBox="0 0 64 64" aria-hidden="true"><path d="M32 3 56 12v18c0 16-10 26-24 31C18 56 8 46 8 30V12Z" fill="#12264d" stroke="#6ea8ff" stroke-width="3"/><path d="m21 32 8 8 14-16" fill="none" stroke="#2ee6a8" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+    <div>
+      <h1>Aegis <span>swap guardrail</span> for AI agents</h1>
+      <p class="tag">An AI agent should never swap blind. Before it trades on Solana, it asks Aegis: is this quote fair vs the <b>CoinGecko</b> market price, and is there real liquidity behind the token? Aegis answers <b class="ALLOW">ALLOW</b> / <b class="WARN">WARN</b> / <b class="BLOCK">BLOCK</b> — with the evidence attached.</p>
+      <p><span class="pill">MCP server tool</span><span class="pill">Demo agent</span><span class="pill">Zero dependencies</span><span class="pill">Paper only — never signs, never moves funds</span></p>
+    </div>
+  </header>
+
+  <div class="flow">
+    <div class="step"><b>1 · Agent proposes</b><small>A swap + the quote a DEX/aggregator gave it.</small></div><div class="arrow">→</div>
+    <div class="step"><b>2 · Aegis checks</b><small>Quote vs CoinGecko price, pool reserve, trade size vs liquidity, unknown-mint 404.</small></div><div class="arrow">→</div>
+    <div class="step"><b>3 · Verdict + evidence</b><small>ALLOW / WARN / BLOCK with prices, deviation math and thresholds.</small></div><div class="arrow">→</div>
+    <div class="step"><b>4 · Agent acts</b><small>Executes only on ALLOW, pauses on WARN, refuses on BLOCK.</small></div>
+  </div>
+
+  <div class="grid">
+    <section class="card">
+      <h2>Try the demo agent's proposals</h2>
+      <div class="scenarios" id="scenarios"></div>
+      <label for="dev">Or drag the quote deviation yourself: <b id="devVal"></b> vs market</label>
+      <input type="range" id="dev" min="-12" max="6" step="0.1" value="-0.2">
+      <div class="ticks"><span>-12% (manipulated)</span><span>-3% block</span><span>-1% warn</span><span>0</span><span>+6%</span></div>
+      <p style="color:var(--muted);font-size:13.5px">Market data below is a real CoinGecko snapshot captured <span id="captured">…</span> (the MCP server / demo agent use live data when a key or proxy is configured). Quotes are simulated inputs derived from that market price, exactly as in <code>demo.js</code>.</p>
+      <div id="market"></div>
+    </section>
+
+    <section class="card" aria-live="polite">
+      <h2>Guardrail verdict</h2>
+      <div class="verdict" id="verdict">…</div>
+      <p class="action" id="action"></p>
+      <ul class="reasons" id="reasons"></ul>
+      <div class="bar"><i id="devBar"></i></div>
+      <div class="ticks"><span>quote deviation vs CoinGecko market</span><span id="devPct"></span></div>
+      <table id="evidence"></table>
+    </section>
+  </div>
+
+  <section class="card" style="margin-top:18px">
+    <h2>Call it from your agent (MCP)</h2>
+    <pre>{
+  "mcpServers": {
+    "aegis-swap-guardrail": {
+      "command": "node",
+      "args": ["src/mcp-server.js"],
+      "env": { "COINGECKO_API_KEY": "your-own-key" }
+    }
+  }
+}</pre>
+    <p style="color:var(--muted)">Tools: <code>check_swap(input_mint, output_mint, amount_in, quoted_amount_out, slippage_bps?, policy?)</code> and <code>get_token_risk(mint)</code>. No key handy? It runs offline on the labeled snapshot so you can evaluate it first.</p>
+  </section>
+
+  <footer>
+    Data by <a href="https://www.coingecko.com">CoinGecko</a>. Built for the Superteam × CoinGecko Long Tail hackathon (AI Agents track). Aegis is a pre-trade check, not financial advice; it never holds keys or executes trades itself.
+  </footer>
+</div>
+
+<script>
+const SOL='So11111111111111111111111111111111111111112',USDC='EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v',
+BONK='DezXAZ8z7PnrnRJjz3wXBoRgixCa6xjnB7YaB1pPB263',THIN='Csf6PHecYpxTfygvwzZyxk5Gg4x7sKXBXPSJS1xvAPkz',
+UNKNOWN='9xQeWvG816bUx9EPjHmaT23yvVM2ZWbrrpZb9PusVFin';
+const POLICY={warnDev:1,blockDev:3,blockReserve:10000,warnReserve:50000,warnRatio:.01,blockRatio:.10};
+let T=null,current=null;
+const SCEN=[
+ {label:'✅ Fair: 2 SOL → USDC, quote 0.2% below market',inp:SOL,out:USDC,amt:2,mult:.998},
+ {label:'✅ Fair: 0.5 SOL → BONK, quote 0.5% below market',inp:SOL,out:BONK,amt:.5,mult:.995},
+ {label:'⚠️ Suspicious: 100 USDC → SOL, quote 2% worse than market',inp:USDC,out:SOL,amt:100,mult:.98},
+ {label:'⛔ Manipulated/thin: 1 SOL → DONUT, quote 8% worse, ~$1.5k liquidity',inp:SOL,out:THIN,amt:1,mult:.92},
+ {label:'⛔ Unknown token: 0.1 SOL → mint CoinGecko has never seen (404)',inp:SOL,out:UNKNOWN,amt:.1,mult:1},
+];
+const fmt=(n,d=2)=>n==null?'—':'$'+Number(n).toLocaleString('en-US',{maximumFractionDigits:d});
+
+function evaluate(inp,out,amt,mult){
+  const reasons=[];let sev=0;const add=(s,m)=>{sev=Math.max(sev,s);reasons.push([s,m])};
+  if(!out){add(2,'CoinGecko has no market data for the output mint (404 / not found). Price cannot be verified.');return finish(sev,reasons,null)}
+  const fair=amt*inp.priceUsd/out.priceUsd,quoted=fair*mult,dev=(mult-1)*100,adverse=-dev;
+  const valueIn=amt*inp.priceUsd,ratio=valueIn/out.reserveUsd;
+  if(adverse>POLICY.blockDev)add(2,`Quote is ${adverse.toFixed(2)}% worse than the CoinGecko market price (block > ${POLICY.blockDev}%). Estimated loss ${fmt(valueIn*(1-mult))} on a ${fmt(valueIn)} trade.`);
+  else if(adverse>POLICY.warnDev)add(1,`Quote is ${adverse.toFixed(2)}% worse than market (warn > ${POLICY.warnDev}%, block > ${POLICY.blockDev}%).`);
+  else if(dev>3)add(1,`Quote is ${dev.toFixed(2)}% BETTER than market — usually stale or manipulated. Verify first.`);
+  else add(0,`Quote deviation ${dev.toFixed(2)}% is within the ${POLICY.warnDev}% warn threshold.`);
+  if(out.reserveUsd<POLICY.blockReserve)add(2,`Output reserve ${fmt(out.reserveUsd,0)} is below the ${fmt(POLICY.blockReserve,0)} block threshold (${out.reserveSource}).`);
+  else if(out.reserveUsd<POLICY.warnReserve)add(1,`Output reserve ${fmt(out.reserveUsd,0)} is below the ${fmt(POLICY.warnReserve,0)} warn threshold.`);
+  else add(0,`Reserve ${fmt(out.reserveUsd,0)} clears the ${fmt(POLICY.warnReserve,0)} warn threshold.`);
+  if(ratio>POLICY.blockRatio)add(2,`Trade is ${(ratio*100).toFixed(2)}% of the output reserve (block > ${POLICY.blockRatio*100}%).`);
+  else if(ratio>POLICY.warnRatio)add(1,`Trade is ${(ratio*100).toFixed(2)}% of the output reserve (warn > ${POLICY.warnRatio*100}%). Expect price impact.`);
+  return finish(sev,reasons,{fair,quoted,dev,valueIn,ratio});
+}
+function finish(sev,reasons,math){
+  const verdict=['ALLOW','WARN','BLOCK'][sev];
+  return {verdict,reasons,math,action:verdict==='ALLOW'?'Agent may execute.':verdict==='WARN'?'Agent pauses: re-quote or ask a human.':'Agent must NOT execute. Funds stay put.'};
+}
+function render(sc,multOverride){
+  current=sc;
+  const inp=T[sc.inp],out=T[sc.out]||null;
+  const mult=multOverride??sc.mult;
+  const r=evaluate(inp,out,sc.amt,mult);
+  const v=document.getElementById('verdict');v.textContent=r.verdict;v.className='verdict '+r.verdict;
+  document.getElementById('action').textContent=r.action;
+  document.getElementById('reasons').innerHTML=r.reasons.map(([s,m])=>`<li><b class="${['ALLOW','WARN','BLOCK'][s]}">${['ALLOW','WARN','BLOCK'][s]}</b> ${m}</li>`).join('');
+  const dev=r.math?r.math.dev:null;
+  document.getElementById('devPct').textContent=dev==null?'n/a (unknown token)':dev.toFixed(2)+'%';
+  const bar=document.getElementById('devBar');
+  if(dev==null){bar.style.width='100%';bar.style.background='var(--block)';bar.style.left='0'}
+  else{const pct=Math.min(100,Math.abs(dev)/12*100);bar.style.width=pct+'%';bar.style.left=dev<0?(50-pct/2)+'%':'50%';bar.style.background=dev<-3?'var(--block)':dev<-1||dev>3?'var(--warn)':'var(--allow)'}
+  document.getElementById('devVal').textContent=((mult-1)*100).toFixed(1)+'%';
+  const rows=[
+    ['Input',`${sc.amt} ${inp.symbol} @ ${fmt(inp.priceUsd,6)}`],
+    ['Output token',out?`${out.symbol} (${out.name}) @ ${fmt(out.priceUsd,10)}`:'unknown mint — CoinGecko 404'],
+    ['Fair output (market)',r.math?r.math.fair.toPrecision(6)+' '+out.symbol:'—'],
+    ['Quoted output (simulated)',r.math?r.math.quoted.toPrecision(6)+' '+out.symbol:'—'],
+    ['Trade value',r.math?fmt(r.math.valueIn):'—'],
+    ['Output reserve',out?fmt(out.reserveUsd,0):'—'],
+    ['Trade / reserve',r.math?(r.math.ratio*100).toFixed(4)+'%':'—'],
+    ['Thresholds','warn >1% adverse · block >3% · block reserve <$10k'],
+  ];
+  document.getElementById('evidence').innerHTML=rows.map(([k,val])=>`<tr><td>${k}</td><td>${val}</td></tr>`).join('');
+  document.querySelectorAll('button.sc').forEach((b,i)=>b.classList.toggle('active',SCEN[i]===sc));
+}
+fetch('src/snapshot.json').then(r=>r.json()).then(snap=>{
+  T=snap.tokens;
+  document.getElementById('captured').textContent=snap.capturedAt;
+  document.getElementById('market').innerHTML='<table>'+[SOL,USDC,BONK,THIN].map(m=>{const t=T[m];return `<tr><td>${t.symbol}</td><td>${fmt(t.priceUsd,8)} · reserve ${fmt(t.reserveUsd,0)}</td></tr>`}).join('')+'</table>';
+  const box=document.getElementById('scenarios');
+  SCEN.forEach(sc=>{const b=document.createElement('button');b.className='sc';b.textContent=sc.label;b.onclick=()=>{document.getElementById('dev').value=(sc.mult-1)*100;render(sc)};box.appendChild(b)});
+  document.getElementById('dev').addEventListener('input',e=>{if(current&&T[current.out])render(current,1+Number(e.target.value)/100)});
+  render(SCEN[3]); // open on the blocked manipulated quote — the point of the tool
+  document.getElementById('dev').value=-8;
+}).catch(()=>{document.getElementById('verdict').textContent='Run: npm run serve';});
+</script>
+</body>
+</html>

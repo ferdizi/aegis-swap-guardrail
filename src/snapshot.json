@@ -1,0 +1,59 @@
+{
+  "_about": "REAL CoinGecko market data captured at build time for offline demo mode. Not fabricated. Quotes in demo.js are simulated inputs derived from these prices and labeled as such.",
+  "capturedAt": "2026-12-12T15:01:49Z",
+  "source": "CoinGecko API (Analyst plan) via cg.py helper",
+  "endpoints": [
+    "onchain/simple/networks/solana/token_price/{mints}?include_market_cap=true&include_24hr_vol=true",
+    "onchain/networks/solana/tokens/multi/{mints}",
+    "onchain/networks/solana/tokens/{mint}",
+    "onchain/networks/solana/tokens/{mint}/pools?page=1",
+    "onchain/networks/solana/new_pools?page=1 (thin-token discovery)"
+  ],
+  "tokens": {
+    "So11111111111111111111111111111111111111112": {
+      "mint": "So11111111111111111111111111111111111111112",
+      "symbol": "SOL",
+      "name": "Wrapped SOL",
+      "decimals": 9,
+      "priceUsd": 58.01617924766123,
+      "reserveUsd": 15665668189.02,
+      "reserveSource": "tokens/multi total_reserve_in_usd",
+      "marketCapUsd": 814112617.058305,
+      "volume24hUsd": 1925346998.64423
+    },
+    "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v": {
+      "mint": "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v",
+      "symbol": "USDC",
+      "name": "USD Coin",
+      "decimals": 6,
+      "priceUsd": 0.998505500567173,
+      "reserveUsd": 297602778.43,
+      "reserveSource": "tokens/multi total_reserve_in_usd",
+      "marketCapUsd": 69640717455.29385,
+      "volume24hUsd": 381244517.346176
+    },
+    "DezXAZ8z7PnrnRJjz3wXBoRgixCa6xjnB7YaB1pPB263": {
+      "mint": "DezXAZ8z7PnrnRJjz3wXBoRgixCa6xjnB7YaB1pPB263",
+      "symbol": "Bonk",
+      "name": "Bonk",
+      "decimals": 5,
+      "priceUsd": 1.8945824148964374e-06,
+      "reserveUsd": 1261059.67,
+      "reserveSource": "tokens/multi total_reserve_in_usd",
+      "marketCapUsd": 166712365.68575987,
+      "volume24hUsd": 235063.594421376
+    },
+    "Csf6PHecYpxTfygvwzZyxk5Gg4x7sKXBXPSJS1xvAPkz": {
+      "mint": "Csf6PHecYpxTfygvwzZyxk5Gg4x7sKXBXPSJS1xvAPkz",
+      "symbol": "DONUT",
+      "name": "Brave Donut",
+      "decimals": 6,
+      "priceUsd": 4.899973363e-06,
+      "reserveUsd": 1491.68,
+      "reserveSource": "tokens/{mint}/pools reserve_in_usd sum (total_reserve_in_usd was null for this minutes-old token)",
+      "marketCapUsd": null,
+      "volume24hUsd": null,
+      "note": "Minutes-old pump.fun token found via new_pools at capture time; pool created 2026-12-12T15:01:05Z. Its pool reserve fell from $2,417.95 to $1,491.68 within the capture minute."
+    }
+  }
+}
